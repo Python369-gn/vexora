@@ -624,3 +624,32 @@ nav button {
 .night input::placeholder {
   color: #bfc4cb;
 }
+
+#notifications {
+  background: var(--surface);
+  color: var(--text);
+  padding: 20px;
+  width: min(92vw, 430px);
+  box-shadow: 0 20px 70px #10182030;
+}
+#notifications .notices {
+  margin-top: 14px;
+  max-height: 62dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#notifications .line {
+  background: var(--chip);
+}
+#notifications p {
+  text-align: center;
+  padding: 18px 0;
+}
+body:has(#notifications[open]) {
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #notifications[open] {
+    animation: rise 180ms ease-out;
+  }
+}

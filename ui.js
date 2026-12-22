@@ -11,6 +11,8 @@ export const draw = () => library.createIcons({ icons: library });
 export const main = $("main");
 export const route = () => location.hash.slice(1).split("/");
 export function go(path) {
+  if (path === "notifications")
+    return window.dispatchEvent(new Event("open-notifications"));
   if (location.hash === "#" + path) refresh();
   else location.hash = path;
 }

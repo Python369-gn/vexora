@@ -61,6 +61,8 @@ export function note(text, path) {
       ...s.notes,
     ].slice(0, 50);
   save();
+  if (s.alerts)
+    window.dispatchEvent(new CustomEvent("notification", { detail: text }));
 }
 export const fleet = () =>
   [...s.ads, ...stock].map((c) => ({

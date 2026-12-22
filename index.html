@@ -10,6 +10,15 @@
   <body>
     <header><div class="wrap row" id="bar"></div></header>
     <main class="wrap"></main>
+    <dialog id="notifications" aria-labelledby="notification-title">
+      <div class="row">
+        <h2 id="notification-title">Notifications</h2>
+        <button class="circle" aria-label="Fermer" autofocus>
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="notices"></div>
+    </dialog>
     <div role="status"></div>
     <script type="module" src="./main.js"></script>
   </body>

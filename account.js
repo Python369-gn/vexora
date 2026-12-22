@@ -406,13 +406,6 @@ function profile(view) {
 }
 function social(view, id) {
   const c = car(id);
-  if (view === "notifications")
-    return screen(
-      "Notifications",
-      menu(s.notes.map((n) => [n.text, n.path, "bell", n.date])) ||
-        empty("Aucune notification pour le moment.", "settings", "Paramètres"),
-      "profile",
-    );
   if (view === "messages")
     return screen(
       "Messagerie",
