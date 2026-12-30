@@ -70,7 +70,7 @@ const price = (n, c) => (n == null ? "" : (zeroDecimals.includes(c) ? n : n / 10
 const setStatus = (id, status) => api("/rest/v1/listings?id=eq." + id, { method: "PATCH", body: { status } });
 
 async function refresh() {
-  const ads = await api("/rest/v1/listings?select=id,status,city,currency,sale_price,daily_rate,vehicles(brand,model,year)&order=created_at.desc");
+  const ads = await api("/rest/v1/listings?select=id,status,city,currency,sale_price,daily_rate,vehicles(brand,model,year),profile_photo,cover_photo&order=created_at.desc");
   $("#ads").replaceChildren();
   for (const a of ads) {
     const v = a.vehicles || {};
@@ -79,6 +79,7 @@ async function refresh() {
     if (a.status === "published") actions.push(["Mettre en pause", () => setStatus(a.id, "paused")]);
     if (["draft", "published", "paused"].includes(a.status)) {
       actions.push(["Ajouter photos / vidéos", () => addMedia(a.id)]);
+      actions.push(["Profil et couverture", () => choosePhotos(a)]);
       actions.push(["Archiver", async () => { if (confirm("Archiver définitivement ?")) await setStatus(a.id, "archived"); }]);
     }
     line($("#ads"), `${v.brand ?? ""} ${v.model ?? ""} ${v.year ?? ""} · ${a.city} · ${a.status} · ${price(a.sale_price, a.currency)} ${a.daily_rate ? "· " + price(a.daily_rate, a.currency) + "/jour" : ""}`, actions);
@@ -224,6 +225,8 @@ $("#ad").onsubmit = (event) => {
       body: {
         brand: f.get("brand"), model: f.get("model"), year: +f.get("year"), km: +f.get("km"),
         category: f.get("category"), fuel: f.get("fuel"), gear: f.get("gear"), seats: +f.get("seats"),
+        color: f.get("color").trim() || null, power_hp: +f.get("power") || null,
+        condition: f.get("condition"), drivetrain: f.get("drivetrain") || null,
       },
     });
     const [ad] = await api("/rest/v1/listings", {
@@ -232,7 +235,12 @@ $("#ad").onsubmit = (event) => {
       body: { vehicle_id: vehicle.id, city: f.get("city"), description: f.get("description"), currency, sale_price: minor("sale"), daily_rate: minor("daily") },
     });
     // En cas d’échec ensuite, l’annonce reste en brouillon dans la liste.
-    await send(ad.id, [...photos, ...videos]);
+    const names = await send(ad.id, [...photos, ...videos]);
+    const chosen = {
+      ...(names.has(chosenProfile) && { profile_photo: names.get(chosenProfile) }),
+      ...(names.has(chosenCover) && { cover_photo: names.get(chosenCover) }),
+    };
+    if (Object.keys(chosen).length) await setPhotos(ad.id, chosen);
     await setStatus(ad.id, "published");
     form.reset();
     picked = [];
@@ -244,6 +252,26 @@ $("#ad").onsubmit = (event) => {
 
 // Fichiers choisis, en une ou plusieurs fois, avec aperçu et retrait.
 let picked = [];
+let chosenProfile = null;
+let chosenCover = null;
+const setPhotos = (id, body) => api("/rest/v1/listings?id=eq." + id, { method: "PATCH", body });
+
+// Une vignette avec les deux boutons de choix.
+function pickable(view, isProfile, isCover, onProfile, onCover) {
+  const card = el("figure");
+  const box = el("div");
+  box.append(view);
+  card.append(box);
+  for (const [label, on, action] of [["Profil", isProfile, onProfile], ["Couverture", isCover, onCover]]) {
+    const b = el("button", label);
+    b.type = "button";
+    b.className = on ? "pick on" : "pick";
+    b.setAttribute("aria-pressed", on);
+    b.onclick = action;
+    card.append(b);
+  }
+  return card;
+}
 function drawPicked() {
   for (const node of $("#picked").querySelectorAll("img,video")) URL.revokeObjectURL(node.src);
   $("#picked").replaceChildren(...picked.map((file) => {
@@ -255,7 +283,12 @@ function drawPicked() {
     remove.setAttribute("aria-label", "Retirer " + file.name);
     remove.onclick = () => { picked = picked.filter((f) => f !== file); drawPicked(); };
     box.append(view, remove);
-    return box;
+    if (file.type.startsWith("video/")) return box;
+    const card = pickable(view, file === chosenProfile, file === chosenCover,
+      () => { chosenProfile = file; drawPicked(); },
+      () => { chosenCover = file; drawPicked(); });
+    card.firstChild.append(remove);
+    return card;
   }));
 }
 for (const name of ["photos", "videos"]) {
@@ -269,6 +302,7 @@ for (const name of ["photos", "videos"]) {
 // Envoie les fichiers à la suite de ceux que l’annonce a déjà.
 async function send(id, files) {
   const present = await api("/storage/v1/object/list/vehicle-media", { method: "POST", body: { prefix: id, limit: 2000 } });
+  const names = new Map();
   const last = { photo: 0, video: 0 };
   for (const { name } of present) {
     const found = /^(photo|video)(?:-(\d+))?\./.exec(name);
@@ -284,7 +318,29 @@ async function send(id, files) {
       ? `video${n > 1 ? "-" + n : ""}.${file.type === "video/webm" ? "webm" : "mp4"}`
       : `photo-${n}.jpg`;
     await api(`/storage/v1/object/vehicle-media/${id}/${name}`, { method: "POST", body: video ? file : await shrink(file) });
+    names.set(file, name);
   }
+  return names;
+}
+
+async function choosePhotos(ad) {
+  const present = await api("/storage/v1/object/list/vehicle-media", { method: "POST", body: { prefix: ad.id, limit: 2000 } });
+  const names = present.map((f) => f.name).filter((n) => n.startsWith("photo-")).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (!names.length) throw new Error("Cette annonce n’a pas encore de photo.");
+  const signed = await api("/storage/v1/object/sign/vehicle-media", { method: "POST", body: { expiresIn: 600, paths: names.map((n) => `${ad.id}/${n}`) } });
+  const draw = () => $("#choices").replaceChildren(...names.map((name, i) => {
+    const view = el("img");
+    view.src = URL_API + "/storage/v1" + signed[i].signedURL;
+    view.alt = name;
+    const choose = (field) => (event) => run(event.target, async () => {
+      await setPhotos(ad.id, { [field]: name });
+      ad[field] = name;
+      draw();
+    });
+    return pickable(view, ad.profile_photo === name, ad.cover_photo === name, choose("profile_photo"), choose("cover_photo"));
+  }));
+  draw();
+  $("#chooser").showModal();
 }
 
 function addMedia(id) {
@@ -292,7 +348,7 @@ function addMedia(id) {
   input.value = "";
   return new Promise((done, fail) => {
     input.oncancel = () => done();
-    input.onchange = () => send(id, [...input.files]).then(() => say("Fichiers ajoutés."), () => fail(new Error("Envoi interrompu. Réessayez."))).then(done);
+    input.onchange = () => send(id, [...input.files]).then(() => { say("Fichiers ajoutés."); done(); }, fail);
     input.click();
   });
 }

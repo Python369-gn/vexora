@@ -30,6 +30,10 @@
   .thumbs div{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:var(--chip);animation:pop .25s ease-out}
   .thumbs img,.thumbs video{width:100%;height:100%;object-fit:cover}
   .thumbs button{position:absolute;top:4px;right:4px;min-height:26px;width:26px;padding:0;margin:0;background:#000a}
+  .thumbs figure{margin:0}.thumbs .pick{position:static;width:100%;min-height:28px;padding:0;margin:4px 0 0;font-size:11px;background:var(--chip);color:var(--text)}
+  .thumbs .pick.on{background:var(--accent);color:#fff}
+  dialog{border:0;border-radius:24px;padding:20px;width:min(600px,94vw);background:var(--surface);color:var(--text)}
+  dialog::backdrop{background:#0008}
   @keyframes pop{from{opacity:0;transform:scale(.9)}}
   .row{border-top:1px solid var(--border);padding:14px 0}
   pre{white-space:pre-wrap;word-break:break-all;background:var(--chip);padding:12px;border-radius:14px}
@@ -78,10 +82,14 @@
         <label>Modèle <input name="model" required maxlength="80"></label>
         <label>Année <input name="year" type="number" required min="1900"></label>
         <label>Kilométrage <input name="km" type="number" required min="0"></label>
-        <label>Catégorie <select name="category"><option>Berline<option>SUV<option>Sportive<option>Citadine<option>Utilitaire<option>Coupé</select></label>
+        <label>Catégorie <select name="category"><option>Berline<option value="SUV">SUV / 4×4<option>Sportive<option>Citadine<option>Utilitaire<option>Coupé</select></label>
         <label>Carburant <select name="fuel"><option>Essence<option>Diesel<option>Hybride<option>Électrique</select></label>
         <label>Boîte <select name="gear"><option>Automatique<option>Manuelle</select></label>
         <label>Places <input name="seats" type="number" value="5" min="1" max="12" required></label>
+        <label>Couleur <input name="color" maxlength="40"></label>
+        <label>Puissance (ch) <input name="power" type="number" min="1" max="3000"></label>
+        <label>État <select name="condition"><option>Occasion<option>Neuf</select></label>
+        <label>Transmission <select name="drivetrain"><option value="">Non précisée<option>Traction<option>Propulsion<option>4 roues motrices</select></label>
         <label>Ville <input name="city" required maxlength="80"></label>
         <label>Devise <select name="currency"><option>GNF<option>EUR<option>USD</select></label>
         <label>Prix de vente <input name="sale" type="number" min="1" step="any"></label>
@@ -118,6 +126,7 @@
   <a href="./index.html">Retour au site</a>
 </div>
 </main>
+<dialog id="chooser"><h2>Profil et couverture</h2><div class="thumbs" id="choices"></div><form method="dialog"><button>Terminé</button></form></dialog>
 <input id="more" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple hidden>
 <script type="module" src="./admin.js"></script>
 </body>
