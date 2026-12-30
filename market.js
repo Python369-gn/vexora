@@ -1,3 +1,4 @@
+import { guinea } from "./vendor/guinee.js";
 import {
   s,
   save,
@@ -261,25 +262,12 @@ function listing(view, mode) {
   if (view === "search") $("#search input").focus();
 }
 function mapView(list, rent) {
-  const coords = {
-    Paris: [2.35, 48.86],
-    Lyon: [4.84, 45.76],
-    Lille: [3.06, 50.63],
-    Nice: [7.26, 43.71],
-    Bordeaux: [-0.58, 44.84],
-    Marseille: [5.37, 43.3],
-    Nantes: [-1.55, 47.22],
-    Toulouse: [1.44, 43.6],
-    Strasbourg: [7.75, 48.58],
-  };
   const pins = unique(list.map((c) => c.city))
     .map((city) => {
-      const point = Object.entries(coords).find(
-        ([k]) => normalize(k) === normalize(city),
-      )?.[1];
+      const point = guinea[normalize(city).replace("’", "'").trim()];
       if (!point) return "";
       const group = list.filter((c) => c.city === city);
-      return `<button class="pin" style="left:${((point[0] + 5.5) * 100) / 15.5}%;top:${((51.6 - point[1]) * 100) / 11}%" ${action(
+      return `<button class="pin" style="left:${point[0]}%;top:${point[1]}%" ${action(
         () => {
           f.city = city;
           go("results/" + (rent ? "rent" : "buy"));
@@ -288,7 +276,7 @@ function mapView(list, rent) {
     })
     .join("");
   return block(
-    `<div class="map">${pins}</div><small>France métropolitaine · positions par ville. Les villes non cartographiées figurent dans la liste. Fond © IGN / ADMIN EXPRESS, France GeoJSON.</small>`,
+    `<div class="map">${pins}</div><small>Guinée · positions par ville. Les villes non reconnues figurent dans la liste. © OpenStreetMap contributors, geoBoundaries (CC BY-SA).</small>`,
   );
 }
 function filters(mode) {

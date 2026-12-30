@@ -3,6 +3,9 @@ import { URL_API, KEY } from "./admin-config.js";
 const $ = (s) => document.querySelector(s);
 const say = (t) => { $("#msg").textContent = t; };
 let session = JSON.parse(sessionStorage.getItem("vx-admin") || "null");
+// "owner" ou "admin". L'affichage seulement : chaque droit est vérifié par le serveur.
+let role = null;
+let accounts = [];
 
 async function api(path, { method = "GET", body, headers = {} } = {}) {
   const file = body instanceof Blob;
@@ -20,14 +23,17 @@ async function api(path, { method = "GET", body, headers = {} } = {}) {
   if (res.ok) return data;
   if (res.status === 401 && session) signOut();
   if (data?.code === "42501" || /row-level security/i.test(data?.message || "")) {
-    $("#rights").open = true;
-    throw new Error("Ce compte n’a pas encore les droits admin : voir le bloc ci-dessus.");
+    throw new Error("Ce compte n’a pas les droits pour cette action.");
   }
   throw new Error(data?.msg || data?.error_description || data?.message || "Erreur " + res.status);
 }
 
 function signOut() {
   session = null;
+  role = null;
+  accounts = [];
+  $("#users").replaceChildren();
+  $("#account").reset();
   sessionStorage.removeItem("vx-admin");
   show();
 }
@@ -53,7 +59,7 @@ function line(box, text, actions) {
   for (const [label, action] of actions) {
     const b = el("button", label);
     b.className = "soft";
-    b.onclick = () => run(b, async () => { await action(); await refresh(); });
+    b.onclick = () => run(b, async () => { await action(); await refresh(); await refreshAccounts(); });
     row.append(b);
   }
   box.append(row);
@@ -90,28 +96,111 @@ async function refresh() {
   if (!orders.length) $("#orders").textContent = "Aucune commande visible.";
 }
 
-function show() {
+const rpc = (name, body = {}) => api("/rest/v1/rpc/" + name, { method: "POST", body });
+const manage = (body) => api("/functions/v1/accounts", { method: "POST", body });
+
+function drawAccounts() {
+  const search = $("#find").value.trim().toLowerCase();
+  const labels = { owner: "Propriétaire", admin: "Admin", client: "Client" };
+  $("#users").replaceChildren();
+  for (const u of accounts) {
+    if (search && ![u.name, u.email, u.phone].join(" ").toLowerCase().includes(search)) continue;
+    const actions = [["Modifier", () => edit(u)]];
+    if (u.role !== "owner") {
+      actions.push(
+        u.disabled
+          ? ["Réactiver", () => manage({ action: "enable", id: u.id })]
+          : ["Désactiver", async () => { if (confirm("Désactiver ce compte ?")) await manage({ action: "disable", id: u.id }); }],
+        ["Supprimer", async () => { if (confirm(`Supprimer définitivement ${u.email || u.phone} ?`)) await manage({ action: "delete", id: u.id }); }],
+      );
+    }
+    line($("#users"), `${u.name || "Sans nom"} · ${u.email || u.phone} · ${labels[u.role]}${u.disabled ? " · désactivé" : ""}`, actions);
+  }
+  if (!$("#users").children.length) $("#users").textContent = "Aucun compte.";
+}
+
+async function refreshAccounts() {
+  if (role !== "owner") return;
+  accounts = await rpc("list_accounts");
+  drawAccounts();
+}
+
+function edit(u) {
+  const form = $("#account");
+  form.reset();
+  form.elements.id.value = u.id;
+  form.elements.name.value = u.name || "";
+  form.elements.email.value = u.email || "";
+  form.elements.email.dataset.old = u.email || "";
+  form.elements.role.value = u.role === "client" ? "client" : "admin";
+  form.elements.role.disabled = u.role === "owner";
+  $("#save").textContent = "Enregistrer";
+  form.scrollIntoView({ behavior: "smooth" });
+}
+
+$("#account").onreset = (event) => {
+  event.target.elements.id.value = "";
+  event.target.elements.role.disabled = false;
+  $("#save").textContent = "Créer le compte";
+};
+
+$("#account").onsubmit = (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const { id, name, email, password, role: kind } = form.elements;
+  const admin = kind.value === "admin";
+  run(event.submitter, async () => {
+    if (id.value) {
+      const changes = {
+        ...(email.value !== email.dataset.old && email.value && { email: email.value }),
+        ...(password.value && { password: password.value }),
+      };
+      if (Object.keys(changes).length) await manage({ action: "update", id: id.value, ...changes });
+      await rpc("save_account", { p_user: id.value, p_name: name.value, p_admin: admin });
+    } else {
+      if (!email.value || !password.value) throw new Error("E-mail et mot de passe requis.");
+      await manage({ action: "create", name: name.value, email: email.value, password: password.value, admin });
+    }
+    form.reset();
+    await refreshAccounts();
+    say("Compte enregistré.");
+  });
+};
+
+$("#find").oninput = drawAccounts;
+
+async function show() {
   $("#auth").hidden = !!session;
-  $("#app").hidden = !session;
+  $("#app").hidden = true;
+  $("#accounts").hidden = true;
   if (!session) return;
-  $("#sql").textContent = `insert into private.catalog_admins(user_id) values ('${session.user.id}') on conflict do nothing;`;
-  refresh().catch((e) => say(e.message));
+  try {
+    role = await rpc("account_role");
+    if (role === "client") {
+      signOut();
+      return say("Ce compte n’est pas administrateur.");
+    }
+    $("#app").hidden = false;
+    $("#accounts").hidden = role !== "owner";
+    await refresh();
+    await refreshAccounts();
+  } catch (e) {
+    say(e.message);
+  }
 }
 
 $("#login").onsubmit = (event) => {
   event.preventDefault();
   const form = new FormData(event.target);
-  const create = event.submitter.value === "up";
   run(event.submitter, async () => {
-    const data = await api(create ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password", {
+    const data = await api("/auth/v1/token?grant_type=password", {
       method: "POST",
       body: { email: form.get("email"), password: form.get("password") },
     });
-    if (!data.access_token) return say("Confirmez l’adresse avec l’e-mail reçu, puis « Se connecter ».");
     session = { access_token: data.access_token, user: data.user };
     sessionStorage.setItem("vx-admin", JSON.stringify(session));
     event.target.reset();
-    show();
+    await show();
   });
 };
 
@@ -151,6 +240,5 @@ $("#ad").onsubmit = (event) => {
   });
 };
 
-$("#copy").onclick = () => navigator.clipboard.writeText($("#sql").textContent).then(() => say("Copié."));
 $("#out").onclick = signOut;
 show();

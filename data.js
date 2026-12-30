@@ -1,6 +1,6 @@
 const stock = [
-  ["Tesla Model 3", 2024, 42990, "Berline", "Électrique", 8500, "Paris", 119],
-  ["Range Rover Sport", 2023, 89500, "SUV", "Hybride", 21000, "Lyon", 245],
+  ["Tesla Model 3", 2024, 42990, "Berline", "Électrique", 8500, "Conakry", 119],
+  ["Range Rover Sport", 2023, 89500, "SUV", "Hybride", 21000, "Kankan", 245],
   [
     "Porsche 911 Carrera",
     2024,
@@ -8,12 +8,12 @@ const stock = [
     "Sportive",
     "Essence",
     4800,
-    "Nice",
+    "Kindia",
     390,
   ],
-  ["BMW M4 Coupé", 2023, 82900, "Sportive", "Essence", 15600, "Bordeaux", 260],
-  ["Toyota RAV4", 2022, 34900, "SUV", "Hybride", 32000, "Lille", 95],
-  ["Mercedes Classe E", 2024, 67990, "Berline", "Diesel", 11000, "Paris", 180],
+  ["BMW M4 Coupé", 2023, 82900, "Sportive", "Essence", 15600, "Labé", 260],
+  ["Toyota RAV4", 2022, 34900, "SUV", "Hybride", 32000, "Mamou", 95],
+  ["Mercedes Classe E", 2024, 67990, "Berline", "Diesel", 11000, "Conakry", 180],
 ].map(([name, year, price, type, fuel, km, city, rent], id) => ({
   name,
   year,
@@ -91,7 +91,7 @@ export const seller = (c) =>
     ? s.name
     : [
         "Auto Horizon",
-        "Prestige Lyon",
+        "Prestige Kankan",
         "Riviera Motors",
         "Auto Gironde",
         "Nord Mobilité",

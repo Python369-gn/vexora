@@ -362,9 +362,9 @@ summary {
   color: var(--bg);
 }
 .map {
-  background: #e3eef6 url("./vendor/france.svg") center/contain no-repeat;
-  aspect-ratio: 620/660;
-  max-width: 510px;
+  background: #e3eef6 url("./vendor/guinee.svg") center/contain no-repeat;
+  aspect-ratio: 620/455;
+  max-width: 620px;
   margin: auto;
   border-radius: 20px;
   position: relative;

@@ -34,4 +34,4 @@ La navigation utilise le fragment de l’URL. Par exemple, ouvrir `index.html#ho
 
 Les annonces et les photos utilisent le stockage local du navigateur, les vidéos utilisent IndexedDB. Les différentes sessions de démonstration partagent les mêmes données sur une même origine. Il n’y a ni authentification réelle, ni synchronisation entre visiteurs, ni vérification de pièces, ni transaction financière. Les diaporamas vidéo du catalogue sont produits à partir des images d’illustration. Les annonces personnelles acceptent une vidéo MP4 ou WebM de 30 Mo maximum.
 
-La carte est locale et affiche les marqueurs de neuf villes françaises. Les autres annonces restent accessibles dans la liste. Les contours proviennent d’IGN ADMIN EXPRESS via [France GeoJSON de Grégoire David](https://github.com/gregoiredavid/france-geojson), sous licence ouverte.
+La carte est locale : contour de la Guinée et positions des villes guinéennes tirées d'OpenStreetMap. Les villes non reconnues figurent dans la liste.
