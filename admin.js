@@ -66,11 +66,21 @@ function line(box, text, actions) {
 }
 
 const zeroDecimals = ["GNF"];
-const price = (n, c) => (n == null ? "" : (zeroDecimals.includes(c) ? n : n / 100).toLocaleString("fr-FR") + " " + c);
+const price = (n, c) => (n == null ? "" : (zeroDecimals.includes(c) ? n : n / 100).toLocaleString("fr-FR").replace(/\u202f/g, "\u00a0") + " " + c);
+
+// 3000000 s’affiche 3 000 000 pendant la saisie ; les espaces sont retirés à l’envoi.
+const plain = (text) => String(text || "").replace(/\s/g, "").replace(",", ".");
+for (const input of document.querySelectorAll("input.amount")) {
+  input.oninput = () => {
+    const [whole, ...rest] = input.value.replace(/[^0-9.,]/g, "").split(/[.,]/);
+    input.value = whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") + (rest.length ? "," + rest.join("") : "");
+  };
+}
 const setStatus = (id, status) => api("/rest/v1/listings?id=eq." + id, { method: "PATCH", body: { status } });
+const setStock = (id, stock) => api("/rest/v1/listing_stock?listing_id=eq." + id, { method: "PATCH", body: { stock } });
 
 async function refresh() {
-  const ads = await api("/rest/v1/listings?select=id,status,city,currency,sale_price,daily_rate,vehicles(brand,model,year),profile_photo,cover_photo&order=created_at.desc");
+  const ads = await api("/rest/v1/listings?select=id,status,city,currency,sale_price,daily_rate,vehicles(brand,model,year),profile_photo,cover_photo,listing_stock(stock)&order=created_at.desc");
   $("#ads").replaceChildren();
   for (const a of ads) {
     const v = a.vehicles || {};
@@ -78,11 +88,17 @@ async function refresh() {
     if (["draft", "paused"].includes(a.status)) actions.push(["Publier", () => setStatus(a.id, "published")]);
     if (a.status === "published") actions.push(["Mettre en pause", () => setStatus(a.id, "paused")]);
     if (["draft", "published", "paused"].includes(a.status)) {
+      actions.push(["Modifier le stock", async () => {
+        const answer = prompt("Nombre en stock", a.listing_stock?.stock ?? 1);
+        if (answer === null) return;
+        if (!/^\d{1,4}$/.test(answer.trim())) throw new Error("Indiquez un nombre entier entre 0 et 9999.");
+        await setStock(a.id, Number(answer));
+      }]);
       actions.push(["Ajouter photos / vidéos", () => addMedia(a.id)]);
       actions.push(["Profil et couverture", () => choosePhotos(a)]);
       actions.push(["Archiver", async () => { if (confirm("Archiver définitivement ?")) await setStatus(a.id, "archived"); }]);
     }
-    line($("#ads"), `${v.brand ?? ""} ${v.model ?? ""} ${v.year ?? ""} · ${a.city} · ${a.status} · ${price(a.sale_price, a.currency)} ${a.daily_rate ? "· " + price(a.daily_rate, a.currency) + "/jour" : ""}`, actions);
+    line($("#ads"), `${v.brand ?? ""} ${v.model ?? ""} ${v.year ?? ""} · ${a.city} · ${a.status} · ${price(a.sale_price, a.currency)} ${a.daily_rate ? "· " + price(a.daily_rate, a.currency) + "/jour" : ""} · En stock : ${a.listing_stock?.stock ?? "?"}`, actions);
   }
   if (!ads.length) $("#ads").textContent = "Aucune annonce.";
 
@@ -212,7 +228,7 @@ $("#ad").onsubmit = (event) => {
   const f = new FormData(form);
   run(event.submitter, async () => {
     const currency = f.get("currency");
-    const minor = (name) => (f.get(name) ? Math.round(Number(f.get(name)) * (zeroDecimals.includes(currency) ? 1 : 100)) : null);
+    const minor = (name) => (plain(f.get(name)) ? Math.round(Number(plain(f.get(name))) * (zeroDecimals.includes(currency) ? 1 : 100)) : null);
     const photos = picked.filter((f) => !f.type.startsWith("video/"));
     const videos = picked.filter((f) => f.type.startsWith("video/"));
     if (!minor("sale") && !minor("daily")) throw new Error("Indiquez un prix de vente ou de location.");
@@ -223,7 +239,7 @@ $("#ad").onsubmit = (event) => {
       method: "POST",
       headers: back,
       body: {
-        brand: f.get("brand"), model: f.get("model"), year: +f.get("year"), km: +f.get("km"),
+        brand: f.get("brand"), model: f.get("model"), year: +f.get("year"), km: Math.round(Number(plain(f.get("km")))),
         category: f.get("category"), fuel: f.get("fuel"), gear: f.get("gear"), seats: +f.get("seats"),
         color: f.get("color").trim() || null, power_hp: +f.get("power") || null,
         condition: f.get("condition"), drivetrain: f.get("drivetrain") || null,
@@ -235,6 +251,7 @@ $("#ad").onsubmit = (event) => {
       body: { vehicle_id: vehicle.id, city: f.get("city"), description: f.get("description"), currency, sale_price: minor("sale"), daily_rate: minor("daily") },
     });
     // En cas d’échec ensuite, l’annonce reste en brouillon dans la liste.
+    await setStock(ad.id, +f.get("stock"));
     const names = await send(ad.id, [...photos, ...videos]);
     const chosen = {
       ...(names.has(chosenProfile) && { profile_photo: names.get(chosenProfile) }),

@@ -81,7 +81,7 @@
         <label>Marque <input name="brand" required maxlength="60"></label>
         <label>Modèle <input name="model" required maxlength="80"></label>
         <label>Année <input name="year" type="number" required min="1900"></label>
-        <label>Kilométrage <input name="km" type="number" required min="0"></label>
+        <label>Kilométrage <input name="km" class="amount" inputmode="numeric" required></label>
         <label>Catégorie <select name="category"><option>Berline<option value="SUV">SUV / 4×4<option>Sportive<option>Citadine<option>Utilitaire<option>Coupé</select></label>
         <label>Carburant <select name="fuel"><option>Essence<option>Diesel<option>Hybride<option>Électrique</select></label>
         <label>Boîte <select name="gear"><option>Automatique<option>Manuelle</select></label>
@@ -92,8 +92,9 @@
         <label>Transmission <select name="drivetrain"><option value="">Non précisée<option>Traction<option>Propulsion<option>4 roues motrices</select></label>
         <label>Ville <input name="city" required maxlength="80"></label>
         <label>Devise <select name="currency"><option>GNF<option>EUR<option>USD</select></label>
-        <label>Prix de vente <input name="sale" type="number" min="1" step="any"></label>
-        <label>Location / jour <input name="daily" type="number" min="1" step="any"></label>
+        <label>Prix de vente <input name="sale" class="amount" inputmode="decimal"></label>
+        <label>Location / jour <input name="daily" class="amount" inputmode="decimal"></label>
+        <label>Nombre en stock <input name="stock" type="number" value="1" min="0" max="9999" step="1" required></label>
       </div>
       <label>Description <textarea name="description" maxlength="800" rows="3"></textarea></label>
       <label>Photos (JPG/PNG/WebP) <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
