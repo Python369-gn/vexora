@@ -241,4 +241,47 @@ $("#ad").onsubmit = (event) => {
 };
 
 $("#out").onclick = signOut;
-show();
+
+$("#forgot").onclick = (event) => {
+  const input = $("#login").elements.email;
+  if (!input.value || !input.checkValidity()) {
+    say("Saisissez d’abord votre e-mail.");
+    return input.focus();
+  }
+  run(event.target, async () => {
+    const back = encodeURIComponent(location.origin + location.pathname);
+    await api("/auth/v1/recover?redirect_to=" + back, { method: "POST", body: { email: input.value } });
+    say("Si ce compte existe, un lien vient d’être envoyé par e-mail.");
+  });
+};
+
+// Retour du lien reçu par e-mail : le jeton est dans l’adresse, on l’en retire aussitôt.
+const link = new URLSearchParams(location.hash.slice(1));
+const recovery = link.get("type") === "recovery" ? link.get("access_token") : null;
+if (recovery || link.has("error")) history.replaceState(null, "", location.pathname);
+
+$("#newpass").onsubmit = (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const { password, confirm } = form.elements;
+  if (password.value !== confirm.value) return say("Les mots de passe diffèrent.");
+  run(event.submitter, async () => {
+    await api("/auth/v1/user", {
+      method: "PUT",
+      headers: { Authorization: "Bearer " + recovery },
+      body: { password: password.value },
+    });
+    form.reset();
+    signOut();
+    $("#reset").hidden = true;
+    say("Mot de passe modifié. Connectez-vous.");
+  });
+};
+
+if (recovery) {
+  $("#auth").hidden = true;
+  $("#reset").hidden = false;
+} else {
+  show();
+  if (link.has("error")) say("Lien expiré ou déjà utilisé. Demandez-en un nouveau.");
+}

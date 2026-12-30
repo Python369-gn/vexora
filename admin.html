@@ -51,6 +51,16 @@
     <label>E-mail <input name="email" type="email" required autocomplete="email"></label>
     <label>Mot de passe <input name="password" type="password" required autocomplete="current-password"></label>
     <button>Se connecter</button>
+    <button class="soft" type="button" id="forgot">Mot de passe oublié ?</button>
+  </form>
+</section>
+
+<section id="reset" hidden>
+  <h2>Nouveau mot de passe</h2>
+  <form id="newpass">
+    <label>Mot de passe <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+    <label>Confirmation <input name="confirm" type="password" required minlength="8" autocomplete="new-password"></label>
+    <button>Enregistrer</button>
   </form>
 </section>
 
