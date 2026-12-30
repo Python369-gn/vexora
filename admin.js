@@ -78,6 +78,7 @@ async function refresh() {
     if (["draft", "paused"].includes(a.status)) actions.push(["Publier", () => setStatus(a.id, "published")]);
     if (a.status === "published") actions.push(["Mettre en pause", () => setStatus(a.id, "paused")]);
     if (["draft", "published", "paused"].includes(a.status)) {
+      actions.push(["Ajouter photos / vidéos", () => addMedia(a.id)]);
       actions.push(["Archiver", async () => { if (confirm("Archiver définitivement ?")) await setStatus(a.id, "archived"); }]);
     }
     line($("#ads"), `${v.brand ?? ""} ${v.model ?? ""} ${v.year ?? ""} · ${a.city} · ${a.status} · ${price(a.sale_price, a.currency)} ${a.daily_rate ? "· " + price(a.daily_rate, a.currency) + "/jour" : ""}`, actions);
@@ -211,9 +212,11 @@ $("#ad").onsubmit = (event) => {
   run(event.submitter, async () => {
     const currency = f.get("currency");
     const minor = (name) => (f.get(name) ? Math.round(Number(f.get(name)) * (zeroDecimals.includes(currency) ? 1 : 100)) : null);
-    const photos = [...form.photos.files];
+    const photos = picked.filter((f) => !f.type.startsWith("video/"));
+    const videos = picked.filter((f) => f.type.startsWith("video/"));
     if (!minor("sale") && !minor("daily")) throw new Error("Indiquez un prix de vente ou de location.");
-    if (photos.length > 5 || photos.some((p) => p.size > 30e6)) throw new Error("5 photos maximum, 30 Mo chacune.");
+    if (photos.length > 999 || videos.length > 999) throw new Error("999 fichiers maximum.");
+    if (videos.some((v) => v.size > 30e6)) throw new Error("Vidéo trop lourde : 30 Mo maximum chacune.");
     const back = { Prefer: "return=representation" };
     const [vehicle] = await api("/rest/v1/vehicles", {
       method: "POST",
@@ -229,16 +232,84 @@ $("#ad").onsubmit = (event) => {
       body: { vehicle_id: vehicle.id, city: f.get("city"), description: f.get("description"), currency, sale_price: minor("sale"), daily_rate: minor("daily") },
     });
     // En cas d’échec ensuite, l’annonce reste en brouillon dans la liste.
-    for (const [i, photo] of photos.entries()) {
-      const ext = { "image/png": "png", "image/webp": "webp" }[photo.type] || "jpg";
-      await api(`/storage/v1/object/vehicle-media/${ad.id}/photo-${i + 1}.${ext}`, { method: "POST", body: photo });
-    }
+    await send(ad.id, [...photos, ...videos]);
     await setStatus(ad.id, "published");
     form.reset();
+    picked = [];
+    drawPicked();
     say("Annonce publiée.");
     await refresh();
   });
 };
+
+// Fichiers choisis, en une ou plusieurs fois, avec aperçu et retrait.
+let picked = [];
+function drawPicked() {
+  for (const node of $("#picked").querySelectorAll("img,video")) URL.revokeObjectURL(node.src);
+  $("#picked").replaceChildren(...picked.map((file) => {
+    const box = el("div");
+    const view = el(file.type.startsWith("video/") ? "video" : "img");
+    view.src = URL.createObjectURL(file);
+    const remove = el("button", "×");
+    remove.type = "button";
+    remove.setAttribute("aria-label", "Retirer " + file.name);
+    remove.onclick = () => { picked = picked.filter((f) => f !== file); drawPicked(); };
+    box.append(view, remove);
+    return box;
+  }));
+}
+for (const name of ["photos", "videos"]) {
+  $("#ad").elements[name].onchange = (event) => {
+    picked.push(...event.target.files);
+    event.target.value = "";
+    drawPicked();
+  };
+}
+
+// Envoie les fichiers à la suite de ceux que l’annonce a déjà.
+async function send(id, files) {
+  const present = await api("/storage/v1/object/list/vehicle-media", { method: "POST", body: { prefix: id, limit: 2000 } });
+  const last = { photo: 0, video: 0 };
+  for (const { name } of present) {
+    const found = /^(photo|video)(?:-(\d+))?\./.exec(name);
+    if (found) last[found[1]] = Math.max(last[found[1]], Number(found[2] || 1));
+  }
+  for (const [i, file] of files.entries()) {
+    say(`Envoi du fichier ${i + 1}/${files.length}…`);
+    const video = file.type.startsWith("video/");
+    if (video && file.size > 30e6) throw new Error("Vidéo trop lourde : 30 Mo maximum chacune.");
+    const kind = video ? "video" : "photo";
+    const n = ++last[kind];
+    const name = video
+      ? `video${n > 1 ? "-" + n : ""}.${file.type === "video/webm" ? "webm" : "mp4"}`
+      : `photo-${n}.jpg`;
+    await api(`/storage/v1/object/vehicle-media/${id}/${name}`, { method: "POST", body: video ? file : await shrink(file) });
+  }
+}
+
+function addMedia(id) {
+  const input = $("#more");
+  input.value = "";
+  return new Promise((done, fail) => {
+    input.oncancel = () => done();
+    input.onchange = () => send(id, [...input.files]).then(() => say("Fichiers ajoutés."), () => fail(new Error("Envoi interrompu. Réessayez."))).then(done);
+    input.click();
+  });
+}
+
+// Réduit la photo avant l’envoi : affichage rapide sur téléphone.
+async function shrink(file) {
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("Photo illisible."))), "image/jpeg", 0.8));
+}
 
 $("#out").onclick = signOut;
 

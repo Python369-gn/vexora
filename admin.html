@@ -26,6 +26,11 @@
   button{border:0;border-radius:60px;min-height:46px;padding:0 20px;font:700 14px Manrope,system-ui,sans-serif;background:var(--text);color:#fff;margin:14px 8px 0 0;cursor:pointer;transition:transform .12s}
   button:active{transform:scale(.97)}button.soft{background:var(--chip);color:var(--text)}button:disabled{opacity:.5}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:end}
+  .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px}
+  .thumbs div{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:var(--chip);animation:pop .25s ease-out}
+  .thumbs img,.thumbs video{width:100%;height:100%;object-fit:cover}
+  .thumbs button{position:absolute;top:4px;right:4px;min-height:26px;width:26px;padding:0;margin:0;background:#000a}
+  @keyframes pop{from{opacity:0;transform:scale(.9)}}
   .row{border-top:1px solid var(--border);padding:14px 0}
   pre{white-space:pre-wrap;word-break:break-all;background:var(--chip);padding:12px;border-radius:14px}
   a:not(.brand){color:var(--muted);font-weight:700;display:inline-block;margin-top:14px}
@@ -83,7 +88,9 @@
         <label>Location / jour <input name="daily" type="number" min="1" step="any"></label>
       </div>
       <label>Description <textarea name="description" maxlength="800" rows="3"></textarea></label>
-      <label>Photos (1 à 5, JPG/PNG/WebP) <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <label>Photos (JPG/PNG/WebP) <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <label>Vidéos (MP4/WebM, 30 Mo chacune) <input name="videos" type="file" accept="video/mp4,video/webm" multiple></label>
+      <div class="thumbs" id="picked"></div>
       <button>Publier</button>
     </form>
   </section>
@@ -111,6 +118,7 @@
   <a href="./index.html">Retour au site</a>
 </div>
 </main>
+<input id="more" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple hidden>
 <script type="module" src="./admin.js"></script>
 </body>
 </html>
