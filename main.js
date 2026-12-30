@@ -128,3 +128,12 @@ window.addEventListener("render", render);
 if (!location.hash)
   history.replaceState(null, "", s.seen ? "#home" : "#splash");
 render();
+
+// Trois touches rapides sur le logo ouvrent l’administration.
+let taps = [];
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".logo")) return;
+  const now = Date.now();
+  taps = [...taps.filter((t) => now - t < 900), now];
+  if (taps.length === 3) location.href = "./admin.html";
+}, true);

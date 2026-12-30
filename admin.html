@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>VEXORA · Admin</title>
+<style>
+  body{font:15px/1.5 system-ui,sans-serif;background:#f7f7f5;color:#1b1c20;max-width:640px;margin:0 auto;padding:16px}
+  section,details{background:#fff;border:1px solid #e6e6e6;border-radius:18px;padding:16px;margin:0 0 14px}
+  h1{font-size:22px}h2{font-size:17px;margin:0 0 10px}
+  label{display:block;font-weight:600;margin:8px 0 0}
+  input,select,textarea{box-sizing:border-box;width:100%;padding:11px;border:1px solid #ddd;border-radius:12px;font:inherit;background:#f4f5f7}
+  button{border:0;border-radius:40px;padding:11px 18px;font:700 14px system-ui;background:#1b1c20;color:#fff;margin:10px 6px 0 0;cursor:pointer}
+  button.soft{background:#eee;color:#1b1c20}button:disabled{opacity:.5}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .row{border-top:1px solid #eee;padding:10px 0}
+  pre{white-space:pre-wrap;word-break:break-all;background:#f4f5f7;padding:10px;border-radius:10px}
+  #msg{position:sticky;top:8px;background:#f4511e;color:#fff;border-radius:12px;padding:10px 14px}
+  #msg:empty{display:none}
+</style>
+</head>
+<body>
+<h1>VEXORA · Administration</h1>
+<p id="msg" role="status"></p>
+
+<section id="auth">
+  <h2>Compte admin</h2>
+  <form id="login">
+    <label>E-mail <input name="email" type="email" required autocomplete="email"></label>
+    <label>Mot de passe <input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+    <button name="do" value="in">Se connecter</button>
+    <button class="soft" name="do" value="up">Créer le compte</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <details id="rights">
+    <summary>Activer les droits admin (une seule fois par compte)</summary>
+    <p>Dans Supabase → SQL Editor, exécutez :</p>
+    <pre id="sql"></pre>
+    <button class="soft" id="copy">Copier</button>
+  </details>
+
+  <section>
+    <h2>Publier une annonce</h2>
+    <form id="ad">
+      <div class="grid">
+        <label>Marque <input name="brand" required maxlength="60"></label>
+        <label>Modèle <input name="model" required maxlength="80"></label>
+        <label>Année <input name="year" type="number" required min="1900"></label>
+        <label>Kilométrage <input name="km" type="number" required min="0"></label>
+        <label>Catégorie <select name="category"><option>Berline<option>SUV<option>Sportive<option>Citadine<option>Utilitaire<option>Coupé</select></label>
+        <label>Carburant <select name="fuel"><option>Essence<option>Diesel<option>Hybride<option>Électrique</select></label>
+        <label>Boîte <select name="gear"><option>Automatique<option>Manuelle</select></label>
+        <label>Places <input name="seats" type="number" value="5" min="1" max="12" required></label>
+        <label>Ville <input name="city" required maxlength="80"></label>
+        <label>Devise <select name="currency"><option>GNF<option>EUR<option>USD</select></label>
+        <label>Prix de vente <input name="sale" type="number" min="1" step="any"></label>
+        <label>Location / jour <input name="daily" type="number" min="1" step="any"></label>
+      </div>
+      <label>Description <textarea name="description" maxlength="800" rows="3"></textarea></label>
+      <label>Photos (1 à 5, JPG/PNG/WebP) <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <button>Publier</button>
+    </form>
+  </section>
+
+  <section><h2>Annonces</h2><div id="ads"></div></section>
+  <section><h2>Commandes</h2><div id="orders"></div></section>
+  <button class="soft" id="out">Se déconnecter</button>
+  <a href="./index.html">Retour au site</a>
+</div>
+<script type="module" src="./admin.js"></script>
+</body>
+</html>
